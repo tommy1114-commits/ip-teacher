@@ -149,7 +149,7 @@ function integratedLesson(){
       studySection(a,i,false)+studyPanel(id,map[i].map(detail).join('')))
   }).join('')
   const more=sections.map((a,i)=>used.has(i)?'':detail(i)).join('')
-  const overview=advanced.summary?para(advanced.summary,'deepsummary'):''
+  const overview=advanced.summary&&advanced.summary!==l.summary?para(advanced.summary,'deepsummary'):''
   return para(l.summary,'summary')+cards+
     (more||overview?'<div class="more-study">'+studyButton('studyMore',more?'延伸研讀':'研讀提要',l.title)+studyPanel('studyMore',overview+more)+'</div>':'')
 }
@@ -166,6 +166,7 @@ function rich(s){
  for(const a of items){const pos=s.indexOf(a.term,offset);if(pos>=0&&pos<at){item=a;at=pos}}
  if(!item)break
  items.splice(items.indexOf(item),1)
+ if(!stage&&typeof seenV!=='undefined'){if(seenV.has(item.term))continue;seenV.add(item.term)}
  result+=esc(s.slice(offset,at))+'<span role="button" tabindex="0" class="term" title="'+esc(item.text).replaceAll('"','&quot;')+'" onclick="if(!String(getSelection()))word('+terms.indexOf(item)+')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}">'+esc(item.term)+'</span>'
  offset=at+item.term.length
  }
@@ -185,8 +186,30 @@ function quizPrompt(q,i){
   if(!q.previousPrompt)return para(q.prompt,id)
   const old=db.marks.some(a=>a.key===key&&a.id===id&&a.original===q.previousPrompt)
   const legacy=old?'<details open><summary>原題與我的標記</summary>'+para(q.previousPrompt,id)+'</details>':''
-  return para(q.prompt,id+'v2')+legacy
+  return para(q.prompt,id+'v3')+legacy
 }
+function previousNotes(html){
+ if(!l||stage==='case')return html
+ const old=db.marks.filter(a=>a.path===location.hash&&(!stage||a.m===m)&&!html.includes('id="m'+a.uid+'"'))
+ if(!old.length)return html
+ return html+'<details class="box"><summary>舊版原文與我的標記（'+old.length+'）</summary>'+old.map(a=>'<p>'+esc(a.original.slice(0,a.start))+'<mark id="m'+a.uid+'" onclick="edit('+a.uid+')">'+esc(a.text)+'</mark>'+esc(a.original.slice(a.end))+'</p>').join('')+'</details>'
+}
+function reviewQuestion(q,i){
+ const selected=answers[i]
+ const chosen=q.options.find(o=>o.id===selected)
+ const right=q.options.find(o=>o.id===q.answer)
+ const choices=q.options.map(o=>btn(o.id+'．'+esc(o.text),"choose("+i+",'"+o.id+"')",'answer '+(chosen?(o===right?'correct':o===chosen?'wrong':'') :''))).join('')
+ let feedback=''
+ if(chosen){
+ const order=chosen===right?[right]:[chosen,right]
+ const reason=o=>'<h4>'+(o===right?'正確選項':o===chosen?'你的選擇':'其他選項')+' '+o.id+'　'+esc(o.text)+'</h4>'+para(o.why,'reasonV3'+i+o.id)
+ feedback='<div class="exam-review" tabindex="-1" id="reviewQ'+i+'"><h3>'+(chosen===right?'答對了，關鍵在這裡':'你選了 '+chosen.id+'，比較一下 '+right.id+' 的理由')+'</h3>'+order.map(reason).join('')+
+ '<details><summary>其他選項為什麼不適用？</summary>'+q.options.filter(o=>!order.includes(o)).map(reason).join('')+'</details>'+
+ '<small>'+link(q.url||law(t),q.law)+'</small></div>'
+ }
+ return box('<b>第 '+(i+1)+' 題</b>'+quizPrompt(q,i)+choices+feedback)
+}
+
 function lesson(){
  if(!stage&&typeof unitData!=='undefined'&&unitData[l.id])return readerView()
  let base=t+'/'+n,pro=l.exercise,quiz=l.quiz||d.plain[n].quiz
@@ -197,13 +220,13 @@ if(!stage){
 }
 else if(stage==='case'){html+=box(para(l.caseHeading||l.question||l.title,'caseTitle','h2')+para(pro?.facts||l.scenario,'facts')+para(l.caseTask||'你會怎麼處理這個情況？請說明理由。','task')+'<label>你的判斷<textarea placeholder="先寫你的決定，再說明理由…" oninput="db.draft[key]=this.value;save()">'+esc(db.draft[key])+'</textarea></label>'+btn('查看參考意見',"location.hash+='/show'",'on')+'<div id="review"></div>')+go('回到觀念',base)}
 else if(stage==='extra'){let x=d.extra[n];html+=box('<h2>'+x.title+'</h2>'+x.teaching.map((v,i)=>para(v,'x'+i)).join('')+link(x.url,x.law))+go('回到本課',base)}
-else{html+='<h2>課後測驗</h2>'+quiz.map((q,i)=>box('<b>第 '+(i+1)+' 題</b>'+quizPrompt(q,i)+q.options.map(o=>btn(o.id+'．'+o.text,"choose("+i+",'"+o.id+"')",'answer '+(answers[i]?(o.id===q.answer?'correct':o.id===answers[i]?'wrong':'') :''))).join('')+(answers[i]?'<b>'+(answers[i]===q.answer?'答對了！':'再想想，正解是 '+q.answer)+'</b>'+q.options.map(o=>para(o.id+'．'+o.why,'why'+i+o.id)).join(''):''))).join('')+'<div class="flex">'+go('複習觀念',base)+(Object.keys(answers).length===quiz.length?btn('完成本課','finish()','on')+btn('重新測驗','answers={};render()'):'請完成所有題目')+'</div>'}
+else{html+='<h2>課後測驗</h2>'+quiz.map(reviewQuestion).join('')+'<div class="flex">'+go('複習觀念',base)+(Object.keys(answers).length===quiz.length?btn('完成本課','finish()','on')+btn('重新測驗','answers={};render()'):'請完成所有題目')+'</div>'}
 return html+'<div class="flex read-actions"><span id="read-control">'+readControl()+'</span>'+go('回課程目錄',t)+'</div>'+(readingError?'<p role="alert">無法儲存閱讀進度</p>':'')+'<footer>'+link(law(t),titles[t]+'法全文')+'　教材供學習使用，現行條文以全國法規資料庫為準。</footer></div>'}
-function choose(i,v){if(String(getSelection()))return;answers[i]=v;render(true)}
+function choose(i,v){if(String(getSelection()))return;answers[i]=v;render(true);const panel=$('#reviewQ'+i);panel?.focus?.({preventScroll:true});if(panel?.getBoundingClientRect?.().top>window.innerHeight*.72)panel.scrollIntoView({block:'start'})}
 function finish(){db.done[t+'-'+n]=true;save();$('#read-control').innerHTML=readControl();popup('<h2>完成第 '+(n+1)+' 課</h2><div class="flex">'+go('回課程目錄',t)+(n+1<d.plain.length?go('下一課',t+'/'+(n+1)):'')+(!t?go('延伸閱讀',t+'/'+n+'/extra'):'')+'</div>')}
 function render(keep=false){
 const expanded=keep&&!stage&&main.querySelectorAll?Array.from(main.querySelectorAll('.study-toggle[aria-expanded=true]'),b=>b.getAttribute('aria-controls')):[]
-dlg.close();$('#bar').hidden=true;passages={};let parts=location.hash.slice(1).split('/');t=parseInt(parts[0]);n=parseInt(parts[1]);stage=parts[2];d=courses[t];m=stage?db.mode[t]:'plain';l=d?.[m]?.[n];if(l)recordVisit();let next=[t,n,m,stage].join('-');if(key!==next)answers={};key=next;main.style.setProperty('--tone',colors[t]);main.innerHTML=l?lesson():titles[t]?topic():home()
+dlg.close();$('#bar').hidden=true;passages={};let parts=location.hash.slice(1).split('?')[0].split('/');t=parseInt(parts[0]);n=parseInt(parts[1]);stage=parts[2];d=courses[t];m=stage?db.mode[t]:'plain';l=d?.[m]?.[n];if(l)recordVisit();let next=[t,n,m,stage].join('-');if(key!==next)answers={};key=next;main.style.setProperty('--tone',colors[t]);main.innerHTML=l?previousNotes(lesson()):titles[t]?topic():home()
 for(const id of expanded){const button=main.querySelector('[aria-controls="'+id+'"]');if(button)toggleStudy(button)}
 if(!stage&&l&&typeof requestAnimationFrame==='function')requestAnimationFrame(readerScroll)
 if(l&&stage==='case'&&parts[3]){let e=l.exercise;$('#review').previousElementSibling.hidden=true;$('#review').innerHTML='<h2>參考意見</h2>'+(e?para(e.analysis,'analysis')+para('換個條件想想','variationTitle','h3')+para(e.variation,'variation'):l.steps.map((a,i)=>para(a.heading,'stepTitle'+i,'h3')+para(a.text,'step'+i)).join('')+para(l.action,'action'))+'<div class="flex">'+go('開始測驗',t+'/'+n+'/quiz')+(!t?go('延伸閱讀',t+'/'+n+'/extra'):'')+'</div>';if(!keep)$('#review').scrollIntoView()}else if(!keep)scrollTo(0,0)}
