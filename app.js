@@ -95,12 +95,19 @@ function para(s,id){if(!s)return '';passages[id]=s;let j=0,out=''
 for(let a of db.marks.filter(a=>a.key===key&&a.id===id&&a.original===s).sort((a,b)=>a.start-b.start)){out+=rich(s.slice(j,a.start))+'<mark id="m'+a.uid+'" onclick="edit('+a.uid+')">'+esc(a.text)+'</mark>';j=a.end}
 return '<div class="line"><p data-id="'+id+'">'+out+rich(s.slice(j))+'</p>'+btn('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><title>整段加筆記</title><path d="M14 4H4v16h16V10M9 15l1-4L19 2l3 3-9 9z"/></svg>',"whole('"+id+"')",'pen')+'</div>'}
 function box(s){return '<section class="box">'+s+'</section>'}
+function quizPrompt(q,i){
+  const id='q'+i
+  if(!q.previousPrompt)return para(q.prompt,id)
+  const old=db.marks.some(a=>a.key===key&&a.id===id&&a.original===q.previousPrompt)
+  const legacy=old?'<details open><summary>原題與我的標記</summary>'+para(q.previousPrompt,id)+'</details>':''
+  return para(q.prompt,id+'v2')+legacy
+}
 function lesson(){let base=t+'/'+n,pro=l.exercise,quiz=l.quiz||d.plain[n].quiz
 let html='<div class="reading"><a href="#">首頁</a> ／ <a href="#'+t+'">'+titles[t]+'</a> ／ 第 '+(n+1)+' 課<div style="margin:20px 0">'+modes()+'</div><h1>'+l.title+'</h1>'
 if(!stage){html+=para(l.summary,'summary')+(l.sections||l.concepts).map((a,i)=>box('<h2>'+(a.title||a.heading)+'</h2>'+para(a.rule||a.meaning,'r'+i)+para(a.interpretation||a.detail,'d'+i)+(a.evidence?'<b>實務檢查</b>'+para(a.evidence,'e'+i):'')+'<small>'+link(a.articleUrl||a.url||law(t),a.articles||a.law)+(a.reference?' · '+link(a.reference.url,a.reference.title):'')+'</small>')).join('')+go('看案例',base+'/case')}
-else if(stage==='case'){html+=box('<h2>'+(l.question||'審查練習')+'</h2>'+para(pro?.facts||l.scenario,'facts')+'<label>你的判斷<textarea placeholder="寫下理由，再對照解析…" oninput="db.draft[key]=this.value;save()">'+esc(db.draft[key])+'</textarea></label>'+btn('查看參考意見',"location.hash+='/show'",'on')+'<div id="review"></div>')+go('回到觀念',base)}
+else if(stage==='case'){html+=box('<h2>'+esc(l.caseHeading||l.question||l.title)+'</h2>'+para(pro?.facts||l.scenario,'facts')+para(l.caseTask||'你會怎麼處理這個情況？請說明理由。','task')+'<label>你的判斷<textarea placeholder="先寫你的決定，再說明理由…" oninput="db.draft[key]=this.value;save()">'+esc(db.draft[key])+'</textarea></label>'+btn('查看參考意見',"location.hash+='/show'",'on')+'<div id="review"></div>')+go('回到觀念',base)}
 else if(stage==='extra'){let x=d.extra[n];html+=box('<h2>'+x.title+'</h2>'+x.teaching.map((v,i)=>para(v,'x'+i)).join('')+link(x.url,x.law))+go('回到本課',base)}
-else{html+='<h2>課後測驗</h2>'+quiz.map((q,i)=>box('<b>第 '+(i+1)+' 題</b>'+para(q.prompt,'q'+i)+q.options.map(o=>btn(o.id+'．'+o.text,"choose("+i+",'"+o.id+"')",'answer '+(answers[i]?(o.id===q.answer?'correct':o.id===answers[i]?'wrong':'') :''))).join('')+(answers[i]?'<b>'+(answers[i]===q.answer?'答對了！':'再想想，正解是 '+q.answer)+'</b>'+q.options.map(o=>para(o.id+'．'+o.why,'why'+i+o.id)).join(''):''))).join('')+'<div class="flex">'+go('複習觀念',base)+(Object.keys(answers).length===quiz.length?btn('完成本課','finish()','on')+btn('重新測驗','answers={};render()'):'請完成所有題目')+'</div>'}
+else{html+='<h2>課後測驗</h2>'+quiz.map((q,i)=>box('<b>第 '+(i+1)+' 題</b>'+quizPrompt(q,i)+q.options.map(o=>btn(o.id+'．'+o.text,"choose("+i+",'"+o.id+"')",'answer '+(answers[i]?(o.id===q.answer?'correct':o.id===answers[i]?'wrong':'') :''))).join('')+(answers[i]?'<b>'+(answers[i]===q.answer?'答對了！':'再想想，正解是 '+q.answer)+'</b>'+q.options.map(o=>para(o.id+'．'+o.why,'why'+i+o.id)).join(''):''))).join('')+'<div class="flex">'+go('複習觀念',base)+(Object.keys(answers).length===quiz.length?btn('完成本課','finish()','on')+btn('重新測驗','answers={};render()'):'請完成所有題目')+'</div>'}
 return html+'<div class="flex read-actions"><span id="read-control">'+readControl()+'</span>'+go('回課程目錄',t)+'</div>'+(readingError?'<p role="alert">無法儲存閱讀進度</p>':'')+'<footer>'+link(law(t),titles[t]+'法全文')+'　教材供學習使用，現行條文以全國法規資料庫為準。</footer></div>'}
 function choose(i,v){if(String(getSelection()))return;answers[i]=v;render(true)}
 function finish(){db.done[t+'-'+n]=true;save();$('#read-control').innerHTML=readControl();popup('<h2>完成第 '+(n+1)+' 課</h2><div class="flex">'+go('回課程目錄',t)+(n+1<d.plain.length?go('下一課',t+'/'+(n+1)):'')+(!t?go('延伸閱讀',t+'/'+n+'/extra'):'')+'</div>')}
