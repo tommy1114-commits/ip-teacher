@@ -69,6 +69,59 @@ dlg.onclose=()=>dlg.oncancel=null
 function removeMark(){if(confirm('移除這筆畫線與筆記？')){db.marks=db.marks.filter(b=>b.uid!==sel.uid);save();render(true)}}
 function saveMark(note=false){let a=sel;if(!a)return;let clash=db.marks.find(b=>b.uid!==a.uid&&b.key===a.key&&b.id===a.id&&b.start<a.end&&b.end>a.start);if(clash){alert('這段已有畫線，請點選原畫線編輯，或另選範圍。');return}
 if(note)a.note=$('dialog textarea').value;if(!db.marks.includes(a))db.marks.push(a);save();getSelection().removeAllRanges();render(true)}
-function notes(){popup('<h2>我的標記</h2><small>進度與筆記只保存在這個瀏覽器。</small><input placeholder="搜尋課名、文字或筆記" oninput="filterNotes()"><label><input type="checkbox" style="width:auto" onchange="filterNotes()"> 只看有筆記的標記</label><div id="list"></div><div class="flex">'+btn('資料備份','backupPanel()')+btn('關閉','dlg.close()')+'</div>');filterNotes()}
+function notes(){popup('<h2>我的標記</h2><div class="ai-suggestions">'+btn('課程標記','notes()','on')+btn('AI 筆記（'+aiEntries().length+'）','aiNotebook()')+'</div><small>進度與筆記只保存在這個瀏覽器。</small><input placeholder="搜尋課名、文字或筆記" oninput="filterNotes()"><label><input type="checkbox" style="width:auto" onchange="filterNotes()"> 只看有筆記的標記</label><div id="list"></div><div class="flex">'+btn('資料備份','backupPanel()')+btn('關閉','dlg.close()')+'</div>');filterNotes()}
 function filterNotes(){let q=$('dialog input').value;$('#list').innerHTML=db.marks.filter(a=>(!$('dialog input[type=checkbox]').checked||a.note)&&[titles[a.t],a.title,a.text,a.note].join('').includes(q)).sort((a,b)=>a.t-b.t||a.n-b.n).map(a=>btn('<small>'+titles[a.t]+' · 第 '+(a.n+1)+' 課</small><br>'+esc(a.text)+'<br>'+esc(a.note),'jump('+a.uid+')','answer')).join('')||'<p>尚無標記。閱讀課程時，反白文字或點段落旁的筆記圖示即可新增。</p>'}
 function jump(uid){let a=db.marks.find(b=>b.uid===uid);db.mode[a.t]=a.m;save();history.pushState(null,'',a.path);render();answers=a.answers||{};render(true);let el=$('#m'+uid);if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1800)}else edit(uid)}
+
+
+const aiStorage='zhicai-ai-notes-v1'
+function validateAIEntries(items=[]){
+  if(!Array.isArray(items))throw Error('AI 筆記格式不正確')
+  const seen=new Set()
+  return items.map(({id,label,question,answer,note})=>{
+    if(!Number.isSafeInteger(id)||id<1||id>8640000000000000||seen.has(id)||
+       ![label,question,answer,note].every(v=>typeof v==='string')||
+       !question.trim()||!answer.trim())throw Error('AI 筆記內容不完整')
+    seen.add(id)
+    return {id,label,question,answer,note}
+  })
+}
+function aiEntries(){
+  return validateAIEntries(JSON.parse(localStorage.getItem(aiStorage)||'[]'))
+}
+function writeAIEntries(items){
+  localStorage.setItem(aiStorage,JSON.stringify(validateAIEntries(items)))
+}
+function saveAIEntry(label,question,answer){
+  const items=aiEntries()
+  const duplicate=items.find(a=>a.label===label&&a.question===question&&a.answer===answer)
+  if(duplicate)return duplicate.id
+  let id=Date.now()
+  while(items.some(a=>a.id===id))id++
+  writeAIEntries([{id,label,question,answer,note:''},...items])
+  return id
+}
+function aiNotebook(){
+  popup('<h2>AI 筆記</h2><div class="ai-suggestions">'+btn('課程標記','notes()')+btn('AI 筆記（'+aiEntries().length+'）','aiNotebook()','on')+'</div><small>只存在此瀏覽器，可透過資料備份帶到其他裝置。</small><input id="ai-search" aria-label="搜尋 AI 筆記" placeholder="搜尋課名、問題、回答或心得" oninput="filterAIEntries()"><div id="ai-list"></div><div class="flex">'+btn('資料備份','backupPanel()')+btn('關閉','dlg.close()')+'</div>')
+  filterAIEntries()
+}
+function filterAIEntries(){
+  const q=$('#ai-search').value.trim().toLowerCase()
+  $('#ai-list').innerHTML=aiEntries().filter(a=>[a.label,a.question,a.answer,a.note].some(v=>v.toLowerCase().includes(q))).map(a=>
+    btn('<small>'+new Date(a.id).toLocaleDateString('zh-TW')+' · '+esc(a.label)+'</small><br><strong>'+esc(a.question)+'</strong><br>'+esc(a.answer.slice(0,65))+(a.answer.length>65?'…':''),'viewAIEntry('+a.id+')','answer')
+  ).join('')||(q?'找不到符合的筆記。':'收到 AI 回答後，按「存成筆記」就會出現在這裡。')
+}
+function viewAIEntry(id){
+  const a=aiEntries().find(item=>item.id===id)
+  if(!a)return aiNotebook()
+  popup('<h2>AI 筆記</h2><small>'+new Date(id).toLocaleDateString('zh-TW')+' · '+esc(a.label)+'</small><h3>我的問題</h3><p style="white-space:pre-wrap">'+esc(a.question)+'</p><h3>AI 回答</h3><div class="ai-result">'+esc(a.answer)+'</div><label>我的心得<textarea id="ai-comment">'+esc(a.note)+'</textarea></label><div class="flex">'+btn('儲存心得','updateAIEntry('+id+')','on')+btn('返回列表','aiNotebook()')+btn('刪除筆記','updateAIEntry('+id+',true)')+'</div>')
+}
+function updateAIEntry(id,remove=false){
+  const items=aiEntries(),a=items.find(item=>item.id===id)
+  if(!a)return aiNotebook()
+  if(remove&&!confirm('確定刪除這筆問題、回答和心得？'))return
+  a.note=$('#ai-comment').value
+  try{writeAIEntries(remove?items.filter(item=>item.id!==id):items)}
+  catch{alert('無法儲存，請檢查瀏覽器儲存空間。');return}
+  aiNotebook()
+}

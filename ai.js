@@ -11,12 +11,16 @@ function openAITeacher() {
     (endpoint ? '<label>AI 專用存取碼<input id="ai-code" type="password" autocomplete="off" maxlength="256" placeholder="由管理者提供"></label>'+
     '<label>你的問題<textarea id="ai-question" maxlength="1500" placeholder="例如：請用實務案例說明本課觀念"></textarea></label>'+
     '<div class="ai-suggestions"><button type="button" data-question="用白話解釋目前主題的核心觀念">白話解釋</button><button type="button" data-question="給我一個假想的實務案例與分析">實務案例</button><button type="button" data-question="整理本課相關法條並指出哪些需要查證">相關法條</button></div>'+
-    '<div id="ai-result" class="ai-result" role="status" aria-live="polite"></div><div class="flex"><button type="button" id="ai-send" class="on">詢問 AI</button>'+btn('關閉','dlg.close()')+'</div>'
+    '<div id="ai-result" class="ai-result" role="status" aria-live="polite"></div><button type="button" id="ai-save" hidden>存成筆記</button><p id="ai-saved" role="status"></p><div class="flex"><button type="button" id="ai-send" class="on">詢問 AI</button>'+btn('關閉','dlg.close()')+'</div>'
     : '<div class="ai-result"><b>尚未啟用 AI 服務</b><p>既有教材、名詞庫與測驗不受影響。管理者完成 Worker 設定，並在 ai-config.js 填入端點後，即可使用 AI 問答。</p></div><div class="flex">'+btn('關閉','dlg.close()')+'</div>'));
   if (!endpoint) return;
   const question = $('#ai-question'), code = $('#ai-code'), send = $('#ai-send'), output = $('#ai-result');
   dlg.querySelectorAll('[data-question]').forEach(b => b.addEventListener('click', () => {question.value = b.dataset.question;question.focus()}));
+  const storeButton=$('#ai-save'), notice=$('#ai-saved')
   send.onclick = async () => {
+    storeButton.hidden=true
+    storeButton.onclick=null
+    notice.textContent=''
     const q = question.value.trim(), access = code.value.trim();
     if (!q || !access) { output.textContent = '請輸入問題與 AI 專用存取碼。';return; }
     let url;
@@ -30,7 +34,22 @@ function openAITeacher() {
       const res = await fetch(url.href,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+access},body:JSON.stringify({question:q,context:lessonContext}),signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error'});
       const data = await res.json().catch(() => ({}));
       if(!res.ok) throw Error(data.error || 'AI 服務暫時無法使用（'+res.status+'）');
-      output.textContent = typeof data.answer==='string' ? data.answer : 'AI 未回傳文字，請稍後再試。';
+      if(typeof data.answer!=='string'||!data.answer.trim()){
+        output.textContent='AI 未回傳文字，請稍後再試。'
+        return
+      }
+      output.textContent=data.answer
+      storeButton.hidden=false
+      storeButton.disabled=false
+      storeButton.textContent='存成筆記'
+      storeButton.onclick=()=>{
+        try{
+          const id=saveAIEntry(label,q,data.answer)
+          storeButton.disabled=true
+          storeButton.textContent='已儲存 ✓'
+          notice.innerHTML='已存到「我的標記」中的 AI 筆記。 '+btn('查看筆記','viewAIEntry('+id+')')
+        }catch{notice.textContent='無法儲存，請先複製回答並檢查瀏覽器儲存空間。'}
+      }
     } catch(e) {
       output.textContent = e.name==='AbortError' ? '請求逾時，請稍後重試。' : '無法取得回答：'+e.message;
     } finally {clearTimeout(timer);send.disabled=false;}
