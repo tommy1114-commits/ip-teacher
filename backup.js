@@ -1,9 +1,9 @@
 // 將目前瀏覽器的學習紀錄匯出/匯入；不會傳輸資料到網路。
 function backupPanel() {
-  popup('<h2>學習資料備份</h2><p>本網站的完成進度、案例草稿、閱讀設定及標記只存在此瀏覽器。匯出後請私下保存，勿上傳公開 GitHub。</p><div class="flex">'+btn('匯出 JSON','exportLearning()','on')+'</div><label>選擇舊備份 JSON<input id="backup-file" type="file" accept=".json,application/json"></label><small>匯入會取代目前資料。舊 Sites 網域的資料請先依 DATA_MIGRATION.md 匯出。</small><div class="flex">'+btn('匯入備份','importLearning()','on')+btn('返回我的標記','notes()')+'</div>');
+  popup('<h2>學習資料備份</h2><p>本網站的閱讀與測驗進度、案例草稿、閱讀設定及標記只存在此瀏覽器。匯出後請私下保存，勿上傳公開 GitHub。</p><div class="flex">'+btn('匯出 JSON','exportLearning()','on')+'</div><label>選擇舊備份 JSON<input id="backup-file" type="file" accept=".json,application/json"></label><small>匯入會取代目前資料。舊 Sites 網域的資料請先依 DATA_MIGRATION.md 匯出。</small><div class="flex">'+btn('匯入備份','importLearning()','on')+btn('返回我的標記','notes()')+'</div>');
 }
 function exportLearning() {
-  const blob = new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+  const blob = new Blob([JSON.stringify({...db,reading},null,2)],{type:'application/json'});
   const a = document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='zhicai-learning-backup-'+new Date().toISOString().slice(0,10)+'.json';
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
@@ -38,10 +38,14 @@ async function importLearning(){
   if(!file){alert('請先選擇 JSON 備份。');return;}
   if(file.size>5*1024*1024){alert('備份過大（上限 5 MB）。');return;}
   try {
-    const data=validateLearning(JSON.parse(await file.text()));
+    const raw=JSON.parse(await file.text()); const data=validateLearning(raw); const restored=cleanReading(raw.reading);
     if(!confirm('匯入將取代目前所有學習紀錄。確認已備份目前資料？'))return;
     // 先寫入成功，才更新目前記憶體狀態。
-    localStorage.setItem('zhicai1',JSON.stringify(data));db=data;apply();render();notes();
+    const prior=localStorage.getItem(readingKey);
+    localStorage.setItem(readingKey,JSON.stringify(restored));
+    try{localStorage.setItem('zhicai1',JSON.stringify(data))}
+    catch(error){localStorage.setItem(readingKey,prior||'{}');throw error}
+    reading=restored;db=data;apply();render();notes();
     alert('匯入完成。');
   } catch(e){alert('匯入失敗：'+e.message);}
 }

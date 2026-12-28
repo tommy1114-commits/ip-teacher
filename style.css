@@ -10,3 +10,15 @@
 .ai-suggestions button{font-size:.84em;padding:6px 12px}
 button:disabled{opacity:.55;cursor:wait}
 @media(max-width:420px){.tools{flex-wrap:wrap;justify-content:flex-end}.tools button{font-size:13px}}
+
+.progress{margin:20px 0 26px;padding:16px 0;border-block:var(--line);font-variant-numeric:tabular-nums}
+.progress progress{flex:1;min-width:70px;width:120px;accent-color:#186449;height:16px}
+.resume{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
+.resume:hover strong{text-decoration:underline}
+.resume .btn,.read-actions button[aria-pressed=true]{background:#b8edda}
+.read-actions{margin-top:28px}
+.row .state{padding:3px 9px;border-radius:9px;background:#edf1f6}
+.state[data-state="閱讀中"]{background:#ffedaf}
+.state[data-state="已讀"],.state[data-state="已完成"]{background:#b8edda}
+main :focus-visible{outline:3px solid #1457ab;outline-offset:4px}
+@media(max-width:560px){.progress .flex small{flex-basis:100%}.resume{gap:8px}.row .state{padding:3px 5px}}
