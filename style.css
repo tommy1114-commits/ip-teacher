@@ -55,3 +55,8 @@ main :focus-visible{outline:3px solid #1457ab;outline-offset:4px}
 .tile .foot .btn{white-space:nowrap;margin-left:auto}
 .live .foot .btn:hover{background:#34577b}
 @media(prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
+
+#topper{z-index:2}
+#bar{z-index:2}
+body:has(#bar:not([hidden])) #topper{bottom:calc(90px + 2em)}
+#topper:focus-visible{outline:3px solid #1457ab;outline-offset:4px}
