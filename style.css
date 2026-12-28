@@ -60,3 +60,16 @@ main :focus-visible{outline:3px solid #1457ab;outline-offset:4px}
 #bar{z-index:2}
 body:has(#bar:not([hidden])) #topper{bottom:calc(90px + 2em)}
 #topper:focus-visible{outline:3px solid #1457ab;outline-offset:4px}
+
+.lesson-title{margin:20px 0}
+.study-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:16px}
+.study-head h2{margin:0;flex:1 1 14em}
+.study-toggle{font-size:.87em;min-height:44px;padding:6px 15px;font-weight:700}
+.study-toggle:after{content:"＋";margin-left:.45em}
+.study-toggle[aria-expanded=true]:after{content:"−"}
+.study-toggle[aria-expanded=true]{background:var(--ink);color:white}
+.study-panel{margin-top:18px;padding:20px;background:#f5f8fc;border-left:5px solid var(--tone);border-radius:0 12px 12px 0}
+.study-panel h3{margin:0 0 12px;line-height:1.5}
+.study-panel small+h3{margin-top:20px;padding-top:20px;border-top:1px solid #b7c7d8}
+.more-study{margin:20px 0}
+@media(max-width:600px){.study-head h2{flex-basis:100%;font-size:1.25em}.study-panel{padding:14px 10px}}
