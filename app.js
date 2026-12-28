@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),titles=['著作權','營業秘密','專利','商標'],colors=['#baddff','#b8edda','#ffe59b','#ded2ff'],en=['COPYRIGHT','TRADE SECRET','PATENT','TRADEMARK'],qs=['網路找到的照片，<br>可以放進簡報嗎？','還沒完成的企劃，<br>可以寄回家繼續做嗎？','新產品準備參展，<br>該先公開還是先申請？','新品牌取好名字，<br>怎麼查有沒有人用過？']
-let db=JSON.parse(localStorage.getItem('zhicai1')||'null')||{mode:['pro','plain'],done:{},marks:[],draft:{},font:0},t,n,m,d,l,key,sel,passages,stage,answers={}
+let db=JSON.parse(localStorage.getItem('zhicai1')||'null')||{mode:['plain','plain'],done:{},marks:[],draft:{},font:0},t,n,m,d,l,key,sel,passages,stage,answers={}
 const save=()=>localStorage.setItem('zhicai1',JSON.stringify(db)),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),link=(u,s)=>'<a class="link" target="_blank" rel="noopener" href="'+u+'">'+esc(s)+'</a>',btn=(s,fn,c='')=>'<button class="'+c+'" onclick="'+fn+'">'+s+'</button>',go=(s,h)=>'<a class="btn" href="#'+h+'">'+s+'</a>',law=i=>'https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode='+['J0070017','J0080028'][i],terms=courses.flatMap((x,i)=>x.terms.map(a=>({...a,i})))
 function apply(){document.body.style.setProperty('--delta',[-2,0,4][db.font+1]+'px')}
 function popup(s){dlg.innerHTML=s;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
@@ -26,4 +26,13 @@ function choose(i,v){if(String(getSelection()))return;answers[i]=v;render(true)}
 function finish(){db.done[t+'-'+n]=true;save();popup('<h2>完成第 '+(n+1)+' 課</h2><div class="flex">'+go('回課程目錄',t)+(n+1<d.plain.length?go('下一課',t+'/'+(n+1)):'')+(!t?go('延伸閱讀',t+'/'+n+'/extra'):'')+'</div>')}
 function render(keep=false){dlg.close();$('#bar').hidden=true;passages={};let parts=location.hash.slice(1).split('/');t=parseInt(parts[0]);n=parseInt(parts[1]);stage=parts[2];d=courses[t];m=db.mode[t];l=d?.[m]?.[n];let next=[t,n,m,stage].join('-');if(key!==next)answers={};key=next;main.style.setProperty('--tone',colors[t]);main.innerHTML=l?lesson():titles[t]?topic():home()
 if(l&&stage==='case'&&parts[3]){let e=l.exercise;$('#review').previousElementSibling.hidden=true;$('#review').innerHTML='<h2>參考意見</h2>'+(e?para(e.analysis,'analysis')+'<h3>換個條件想想</h3>'+para(e.variation,'variation'):l.steps.map((a,i)=>'<h3>'+a.heading+'</h3>'+para(a.text,'step'+i)).join('')+para(l.action,'action'))+'<div class="flex">'+go('開始測驗',t+'/'+n+'/quiz')+(!t?go('延伸閱讀',t+'/'+n+'/extra'):'')+'</div>';if(!keep)$('#review').scrollIntoView()}else if(!keep)scrollTo(0,0)}
-onhashchange=()=>render();onscroll=()=>{$('#topper').hidden=scrollY<450;$('#bar').hidden=true};apply();render()
+function enterCourse(){
+  const [topicId,lessonId]=location.hash.slice(1).split('/').map(Number)
+  // 目錄手選的模式帶入該課，同課案例和測驗沿用；筆記跳轉直接由 jump 還原。
+  if(courses[topicId] && location.hash.slice(1) &&
+     (topicId!==t || lessonId===undefined || (Number.isInteger(n) && lessonId!==n))){
+    db.mode[topicId]='plain'
+  }
+  render()
+}
+onhashchange=enterCourse;onscroll=()=>{$('#topper').hidden=scrollY<450;$('#bar').hidden=true};apply();enterCourse()
