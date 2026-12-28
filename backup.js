@@ -24,11 +24,11 @@ function validateLearning(raw) {
       typeof a.id!=='string'||!/^[a-zA-Z0-9]+$/.test(a.id)||typeof a.original!=='string'||typeof a.text!=='string'||
       !Number.isInteger(a.start)||!Number.isInteger(a.end)||a.start<0||a.end<=a.start||a.end>a.original.length||a.original.slice(a.start,a.end)!==a.text) throw Error('備份內有無效的標記');
     const lesson=courses[a.t]?.[a.m]?.[a.n];
-    if(!lesson || typeof a.path!=='string' || !/^#0\/3\?lesson=[2-5]$/.test(a.path)&&!/^#[01]\/[0-7](\/(case(\/show)?|extra|quiz))?$/.test(a.path)) throw Error('備份內有無效的課程路徑');
+    if(!lesson || typeof a.path!=='string' || !(typeof chapterParts==='function'&&a.path.startsWith('#'+a.t+'/'+a.n+'?lesson=')&&chapterParts(a.t+'-'+a.n).some(id=>'#'+subPath(id)===a.path))&&!/^#[01]\/[0-7](\/(case(\/show)?|extra|quiz))?$/.test(a.path)) throw Error('備份內有無效的課程路徑');
     const [,pt,pn,stage]=a.path.match(/^#(\d)\/(\d)(?:\/([^/]+))?/);
     if(+pt!==a.t||+pn!==a.n|| (stage==='extra'&&!courses[a.t].extra[a.n]) ||a.key!==[a.t,a.n,a.m,stage].join('-')) throw Error('備份內課程位置不一致');
     const ans={};for(const [k,v] of Object.entries(a.answers||{})) if(/^\d{1,2}$/.test(k)&&typeof v==='string'&&/^[A-Za-z0-9]{1,5}$/.test(v)) ans[k]=v;
-    out.marks.push({uid:a.uid,id:a.id,start:a.start,end:a.end,original:a.original,text:a.text,key:a.key,path:a.path,t:a.t,n:a.n,m:a.m,title:lesson.title,note:typeof a.note==='string'?a.note.slice(0,50000):'',answers:ans});
+    out.marks.push({uid:a.uid,id:a.id,start:a.start,end:a.end,original:a.original,text:a.text,key:a.key,path:a.path,t:a.t,n:a.n,m:a.m,title:a.path.includes("?lesson=")?unitData[chapterParts(a.t+"-"+a.n)[Number(a.path.at(-1))-1]].title:lesson.title,note:typeof a.note==='string'?a.note.slice(0,50000):'',answers:ans});
     used.add(a.uid);
   }
   return out;

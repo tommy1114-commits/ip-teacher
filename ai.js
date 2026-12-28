@@ -1,9 +1,10 @@
 // GitHub Pages 選用 AI 小老師：只傳送使用者問題與目前公開教材，不傳筆記或進度。
 function openAITeacher() {
   const endpoint = String(window.IP_TEACHER_CONFIG?.aiEndpoint || '').trim();
+  const article=l&&!stage&&typeof activeId==="function"?unitData[activeId()]:null;
   const lessonContext = l ? {
-    topic: titles[t], title: l.title, mode: m, lessonId: l.id,
-    material: JSON.stringify(l).slice(0, 12000)
+    topic: titles[t], title: article?.title||l.title, mode: m, lessonId: article?activeId():l.id,
+    material: JSON.stringify(article||l).slice(0, 12000)
   } : {topic: titles[t] || '智慧財產權'};
   const label = lessonContext.title ? lessonContext.topic + ' · ' + lessonContext.title : lessonContext.topic;
   popup('<h2>智財 AI 小老師</h2><p class="ai-context">'+esc(label)+'</p>'+

@@ -37,17 +37,30 @@ function legalContent(){
  return fold(lawTitle(k)+' · '+name,'<p>'+rich(why)+'</p>'+(a?'<small>臺灣法規原文 · 修正於 '+esc(a.revised)+' · 條文資料擷取 2026-12-28</small><p class="sourceText">'+esc(a.text)+'</p>'+link(a.url,'全國法規資料庫 ↗'):'待查核'))
  }).join('')+officialLinks(activeId())+(!t?go('延伸閱讀',t+'/'+n+'/extra'):'')+'<p class="muted">法規可能修正，使用前請再核對生效狀態。除特別標明的裁判外，教學情境均為虛構。</p>'
 }
-const series=['C04','C04b','C04c','C04d','C04e']
-function activeId(){
- if(l.id!=='C04')return l.id
- return series[Number(location.hash.match(/^#0\/3\?lesson=([2-5])$/)?.[1])-1]||'C04'
+function parts(root){return Object.keys(unitData).filter(k=>k===root||k.slice(0,-1)===root).sort()}
+function chapterParts(key){
+ const [i,j]=key.split('-')
+ return parts(courses[i].plain[j].id)
 }
-const subPath=id=>'0/3'+(series.indexOf(id)>0?'?lesson='+(series.indexOf(id)+1):'')
-const subV=()=>series.indexOf(activeId())>0
+function activeId(){return parts(l.id)[Number(location.hash.split('?lesson=')[1]||1)-1]||l.id}
+function subPath(id){
+ const i=+id.startsWith('TS'),j=Number(id.match(/\d+/)[0])-1
+ const index=parts(courses[i].plain[j].id).indexOf(id)
+ return i+'/'+j+(index>0?'?lesson='+(index+1):'')
+}
+const subV=()=>activeId()!==l.id
+function partLabel(id){return (partRead(id)?'✓ 已讀':'未讀')+' · '+(prefs.records[id]?.finished?'已測驗':'待測驗')}
 function seriesNav(){
- if(!series.includes(activeId()))return ''
- return '<nav class="series" aria-label="第四課小課程">'+series.map((id,i)=>'<a href="#'+subPath(id)+'" '+(id===activeId()?'aria-current="page"':'')+'>4-'+(i+1)+'　'+esc(unitData[id].title)+(prefs.records[id]?.done?' ✓':'')+'</a>').join('')+'</nav>'
+ const ids=parts(l.id)
+ return '<nav class="series" aria-label="本課篇目"><strong>第 '+(n+1)+' 課 · 已讀 '+ids.filter(partRead).length+' / '+ids.length+' 篇</strong>'+ids.map((id,i)=>'<a href="#'+subPath(id)+'" '+(id===activeId()?'aria-current="page"':'')+'>'+(n+1)+'-'+(i+1)+'　'+esc(unitData[id].title)+'<br><small>'+partLabel(id)+'</small></a>').join('')+'</nav>'
 }
+function adjacentV(delta){
+ const list=d.plain.flatMap(x=>parts(x.id)),id=list[list.indexOf(activeId())+delta]
+ if(!id)return ''
+ const path=subPath(id),num=Number(path[2])+1
+ return go((delta>0?'下一篇 ':'← 上一篇 ')+num+'-'+(path.split('=')[1]||1)+'　'+esc(unitData[id].title),path)
+}
+function startQuizV(){if(prefs.mode===0)modeV(1);goPart(7,true);$('#part7')?.focus({preventScroll:true})}
 function subRead(){rec.done=!rec.done;rememberReader();render(true)}
 function compareV(){
  const chosen=rec.choice
@@ -70,13 +83,14 @@ function pickV(i){
  $('#resultV').scrollIntoView({block:'nearest'})
 }
 function lessonLinksV(){
+ const series=parts(l.id)
  const map={C04:[1,2],C04b:[0,3],C04c:[0,4],C04d:[1,4],C04e:[2,3]}
  const items=map[activeId()]
  if(!items)return ''
  return '<p class="readNext">延伸問題　'+items.map(i=>'<a href="#'+subPath(series[i])+'">'+esc(unitData[series[i]].title)+'</a>').join('　')+'</p>'
 }
 function decisionV(){
- return unit.criteria.map(([q,why],i)=>'<div class="criterion"><h3>'+esc(q)+'</h3>'+textLine(why,'judgement'+i)+'</div>').join('')+diagramV()+lessonLinksV()
+ return unit.criteria.map(([q,why],i)=>'<div class="criterion">'+(q?'<h3>'+esc(q)+'</h3>':'')+textLine(why,'judgement'+i)+'</div>').join('')+diagramV()+lessonLinksV()
 }
 function practicalV(){
  return unit.actions.map((v,i)=>textLine(v,'step'+i)).join('')+
@@ -103,13 +117,13 @@ function tickV(i,on){rec.check=i<0?[]:rec.check.filter(x=>x!==i);if(on)rec.check
 function quizV(){
  const i=rec.index||0,q=unit.quiz[i],a=rec.responses[i]
  return (rec.legacyQuiz?.finished||Object.keys(rec.legacyQuiz?.responses||{}).length?fold('第一版練習紀錄','<p>原有作答已保留。這次的練習使用新情境。</p>'+listV(Object.entries(rec.legacyQuiz.responses||{}).map(([k,v])=>'第 '+(Number(k)+1)+' 題 · '+String(v)))+esc(rec.legacyQuiz.finished||'')):'')+'<p>第 '+(i+1)+' / '+unit.quiz.length+' 題</p><strong>'+esc(q.prompt)+'</strong>'+q.options.map((o,j)=>'<button class="answer '+(!a?'':o.id===q.answer?'correct':o.id===a?'wrong':'')+'" onclick="respondV('+j+')" '+(a?'disabled':'')+'>'+esc(o.id+'．'+o.text)+'</button>').join('')+
- (a?'<div role="status" tabindex="-1" id="feedback"><b>'+(a===q.answer?'答對了':'再想想')+' · 正確答案 '+esc(q.answer)+'</b>'+listV(q.options.map(o=>o.id+'　'+o.why))+'</div><div class="flex">'+btn('回看判斷原則','goPart(2)')+btn('再試一次','respondV(-1)')+btn(i+1<unit.quiz.length?'下一題':'完成練習','respondV(-2)','on')+'</div>':'')+(rec.finished?'<p>已完成練習 · '+esc(rec.finished)+'</p>':'')
+ (a?'<div role="status" tabindex="-1" id="feedback"><b>'+(a===q.answer?'答對了':'再想想')+' · 正確答案 '+esc(q.answer)+'</b>'+listV(q.options.map(o=>o.id+'　'+o.why))+'</div><div class="flex">'+btn('回看判斷原則','goPart(2)')+btn('再試一次','respondV(-1)')+btn(i+1<unit.quiz.length?'下一題':'完成本篇測驗','respondV(-2)','on')+'</div>':'')+(rec.finished?'<p>已完成本篇測驗 · '+esc(rec.finished)+'</p>':'')
 }
 function respondV(j){
  const i=rec.index||0
  if(j===-1)delete rec.responses[i]
  else if(j===-2){
- if(i+1===unit.quiz.length){rec.finished=new Date().toLocaleDateString('zh-TW');rec.index=0;rememberReader();$('#body7').innerHTML=quizV();goPart(8);return}
+ if(i+1===unit.quiz.length){rec.finished=new Date().toLocaleDateString('zh-TW');rec.index=0;rememberReader();$('#body7').innerHTML=quizV();if(!preview){$('#body8').innerHTML=navV();const b=document.querySelector('.training button');if(b)b.textContent='回顧本篇測驗'}if(!preview)document.querySelectorAll('.series').forEach(el=>el.outerHTML=seriesNav());goPart(8);return}
  rec.index=i+1
  }else rec.responses[i]=unit.quiz[i].options[j].id
  rememberReader();$('#body7').innerHTML=quizV();($('#feedback')||$('#body7 .answer')).focus()
@@ -117,17 +131,16 @@ function respondV(j){
 function navV(){
  const id=activeId()
  if(preview)return listV(unit.recap)
- const target=unit.related||[t,[[1,0,4,4,2,0,4],[1,0,3,2,5,4,2,5]][t][n]]
- return listV(unit.recap)+
+ return listV(unit.recap)+btn(rec.finished?'已完成本篇測驗 · 回顧':'前往本篇測驗','startQuizV()')+
  '<div class="flex">'+actionV(rec.favorite?'已收藏':'收藏主題','starV(this)',!!rec.favorite)+'<span id="read-control">'+(subV()?btn(rec.done?'已讀 · 改為未讀':'標為已讀','subRead()'):readControl())+'</span>'+btn('重新學習','restartV()')+'</div>'+
- seriesNav()+'<p>相關主題　'+go(esc(unitData[courses[target[0]].plain[target[1]].id].title),target.join('/'))+'</p><div class="flex">'+(subV()?go('← 上一小課',subPath(series[series.indexOf(activeId())-1])):n?go('← 前一篇',t+'/'+(n-1)):'')+go('回課程目錄',t)+(series.includes(activeId())&&activeId()!=='C04e'?go('下一小課 →',subPath(series[series.indexOf(activeId())+1])):n+1<d.plain.length?go('下一篇 →',t+'/'+(n+1)):'')+'</div>'
+ '<div class="flex">'+adjacentV(-1)+go('回課程目錄',t)+adjacentV(1)+'</div>'+seriesNav()
 }
 function starV(b){rec.favorite=!rec.favorite;rememberReader();b.textContent=rec.favorite?'已收藏':'收藏主題';b.setAttribute('aria-pressed',rec.favorite);updateSide()}
-function restartV(){if(!confirm("清除本課的隨堂作答與自我檢查？筆記與已讀狀態會保留。"))return;delete rec.choice;delete rec.finished;rec.index=0;rec.responses={};rec.check=[];rec.pos=1;rememberReader();render()}
+function restartV(){if(!confirm("清除本篇的測驗作答與自我檢查？筆記與已讀狀態會保留。"))return;delete rec.choice;delete rec.finished;rec.index=0;rec.responses={};rec.check=[];rec.pos=1;rememberReader();render()}
 function advancedV(){
  return unit.advanced.map(([q,r],i)=>fold(q,textLine(r,'extra'+i))).join('')+
  (subV()?'':'<div class="flex">'+btn('進階案例',"practice('pro','case')")+(d.pro[n].quiz?btn('進階測驗',"practice('pro','quiz')"):'')+'</div>'+
- fold('案例研讀與法條對照',integratedLesson()))
+ fold('整課補充資料與法條對照',integratedLesson()))
 }
 const blocksV=[
  conceptV,()=>textLine(unit.scene,'scene'),decisionV,compareV,
@@ -138,14 +151,14 @@ function baseUnit(){
  value.custom=[];value.hidden=[]
  return value
 }
-function partName(i){return unit.headings?.[i]||sectionsV2[i]?.[0]||unit.custom[i-11].title}
+function partName(i){if(i===7&&unit.headings[7]!=='本篇測驗')return '本篇測驗 · '+unit.headings[7];return unit.headings?.[i]||sectionsV2[i]?.[0]||unit.custom[i-11].title}
 function partLevel(i){return sectionsV2[i]?.[1]??unit.custom[i-11].level}
 function sectionBlock(i){
  return '<section data-part="'+i+'" id="part'+i+'" tabindex="-1"><h2>'+esc(partName(i))+'</h2><div id="body'+i+'">'+(blocksV[i]?blocksV[i]():textLine(unit.custom[i-11].text,'custom'+i))+'</div></section>'
 }
 function bookNav(){
- return seriesNav()+'<b>'+titles[t]+'</b>'+d.plain.map((a,i)=>series.includes(activeId())&&i===3?'':'<a '+(i===n?'aria-current="page"':'')+' href="#'+t+'/'+i+'"><small>'+String(i+1).padStart(2,'0')+'</small> '+esc(unitData[a.id]?.title||a.title)+'</a>').join('')+
- '<b>我的收藏</b>'+(series.slice(1).filter(id=>prefs.records[id]?.favorite).map(id=>'<a href="#'+subPath(id)+'">'+esc(unitData[id].title)+'</a>').join('')+courses.flatMap((d,j)=>d.plain.map((a,i)=>prefs.records[a.id]?.favorite?'<a href="#'+j+'/'+i+'">'+esc(unitData[a.id]?.title||a.title)+'</a>':'')).join('')||'<small>在本篇重點可收藏課程</small>')
+ return seriesNav()+'<b>'+titles[t]+'</b>'+d.plain.map((a,i)=>i===n?'':'<a '+(i===n?'aria-current="page"':'')+' href="#'+t+'/'+i+'"><small>'+String(i+1).padStart(2,'0')+'</small> '+esc(unitData[a.id]?.title||a.title)+'</a>').join('')+
+ '<b>我的收藏</b>'+(Object.keys(unitData).filter(id=>/[a-z]$/.test(id)).filter(id=>prefs.records[id]?.favorite).map(id=>'<a href="#'+subPath(id)+'">'+esc(unitData[id].title)+'</a>').join('')+courses.flatMap((d,j)=>d.plain.map((a,i)=>prefs.records[a.id]?.favorite?'<a href="#'+j+'/'+i+'">'+esc(unitData[a.id]?.title||a.title)+'</a>':'')).join('')||'<small>在本篇重點可收藏課程</small>')
 }
 function updateSide(){if($('#chapters'))$('#chapters').innerHTML=bookNav()}
 function tocV(){
@@ -212,9 +225,9 @@ function readerView(){
  const resume=point!=null?btn('接續上次 · '+esc(partName(point)),'goPart('+point+')'):''
  return '<div id="reader"><progress id="read-meter" aria-label="頁面閱讀位置" max="100" value="0"></progress><aside id="chapters">'+bookNav()+'</aside><div class="pageV">'+
  (preview?'<div class="keyV">本機預覽 · 未發布 '+btn('返回編輯','editV()')+btn('結束預覽','preview=false;render()')+'</div>':'')+
- '<div class="crumb"><a href="#">首頁</a> ／ <a href="#'+t+'">'+titles[t]+'</a> ／ 第 '+(series.includes(activeId())?'4-'+(series.indexOf(activeId())+1):n+1)+' 課</div><h1>'+esc(unit.title)+'</h1><p class="muted">'+esc(unit.difficulty)+'　·　約 '+mins+' 分鐘　·　臺灣法規</p>'+
+ '<div class="crumb"><a href="#">首頁</a> ／ <a href="#'+t+'">'+titles[t]+'</a> ／ 第 '+((n+1)+'-'+(parts(l.id).indexOf(activeId())+1))+' 課</div><h1>'+esc(unit.title)+'</h1><p class="muted">'+esc(unit.difficulty)+'　·　約 '+mins+' 分鐘　·　臺灣法規</p>'+
  '<div class="modesV">'+modesText.map((s,i)=>'<button id="mode'+i+'" aria-pressed="'+((preview?previewMode:prefs.mode)===i)+'" onclick="modeV('+i+')">'+s+'</button>').join('')+'</div>'+resume+body+
- (subV()?'':'<div class="flex training">'+go('延伸案例',t+'/'+n+'/case')+go('課後測驗',t+'/'+n+'/quiz')+(db.done[t+'-'+n]?'<small>已完成課後測驗</small>':'')+'</div>')+
+ '<div class="flex training">'+btn(rec.finished?'回顧本篇測驗':'本篇測驗','startQuizV()','on')+(activeId()===parts(l.id).at(-1)?go('整課案例',t+'/'+n+'/case')+go(db.done[t+'-'+n]?'整課複習 ✓':'整課複習',t+'/'+n+'/quiz'):'')+'</div>'+
  '<footer>教學情境均屬虛構，僅供學習。'+link(law(t),'查閱法規')+'　'+btn('進入編輯模式','editV()')+'</footer></div><aside>'+'<b>本篇目錄</b><p id="position"></p><div class="tocV">'+tocV()+'</div></aside><button id="sheetBtn" onclick="sheetV()">本篇目錄</button></div>'
 }
 function togglePhoto(b){
