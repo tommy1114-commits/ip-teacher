@@ -35,18 +35,25 @@ function statusOf(id){
   if(reading[id]?.read)return '已讀'
   return reading[id]||db.marks.some(a=>a.t+'-'+a.n===id)||Object.keys(db.draft).some(k=>k.startsWith(id+'-')&&db.draft[k])?'閱讀中':'未開始'
 }
+function latestReading(ids){
+  return ids.filter(id=>reading[id]&&statusOf(id)==='閱讀中').sort((a,b)=>reading[b].at-reading[a].at)[0]
+}
+function lessonStrip(ids){
+  const labels=ids.map(statusOf)
+  return '<span class="strip" role="img" aria-label="'+labels.map((v,j)=>'第'+(j+1)+'課'+v).join('，')+'">'+labels.map(v=>'<i data-state="'+v+'"></i>').join('')+'</span>'
+}
 function progressSummary(topicId){
   const ids=lessonIds.filter(id=>topicId===undefined||id.startsWith(topicId+'-'))
   const read=ids.filter(id=>db.done[id]||reading[id]?.read).length
   const active=ids.filter(id=>statusOf(id)==='閱讀中').length
-  const last=ids.filter(id=>reading[id]&&statusOf(id)==='閱讀中').sort((a,b)=>reading[b].at-reading[a].at)[0]
+  const last=latestReading(ids)
   let resume=''
   if(last){
     const [i,j]=last.split('-').map(Number), item=reading[last]
     const step={'':'課文','/case':'案例','/case/show':'案例解析','/quiz':'測驗','/extra':'延伸閱讀'}[item.step]
-    resume='<a class="resume" href="#'+i+'/'+j+item.step+'"><span><small>'+new Date(item.at).toLocaleDateString('zh-TW')+' · '+titles[i]+' 第 '+(j+1)+' 課 · '+step+'</small><br><strong>'+esc(courses[i].plain[j].title)+'</strong></span><span class="btn">繼續閱讀 →</span></a>'
+    resume='<a class="resume" href="#'+i+'/'+j+item.step+'"><span><small>'+new Date(item.at).toLocaleDateString('zh-TW')+' · 第 '+(j+1)+' 課 · '+step+'</small><br><strong>'+esc(courses[i].plain[j].title)+'</strong></span><span class="btn">繼續閱讀 →</span></a>'
   }
-  return '<section class="progress" aria-label="學習進度"><div class="flex"><strong>已讀 '+read+' / '+ids.length+' 課</strong><progress aria-label="已讀課數" value="'+read+'" max="'+ids.length+'"></progress><small>閱讀中 '+active+'　未開始 '+(ids.length-read-active)+'</small></div>'+resume+'</section>'
+  return '<section class="progress" aria-label="學習進度"><div class="tally"><strong>已讀 '+read+' / '+ids.length+' 課</strong>'+lessonStrip(ids)+'<small>閱讀中 '+active+'　未開始 '+(ids.length-read-active)+'</small></div>'+resume+'</section>'
 }
 function readControl(){
   if(db.done[t+'-'+n])return '<strong>✓ 已完成本課測驗</strong>'
@@ -61,11 +68,27 @@ function toggleRead(){
   document.querySelector('#read-toggle').focus()
   if(readingError)alert('瀏覽器無法儲存進度，重新整理後可能遺失。')
 }
-function home(){return '<h1>今天想了解哪一種智財？</h1><p class="sub">從工作中遇到的問題，找到適合你的課。共 4 個專區、15 堂課。</p>'+progressSummary()+'<div class="grid">'+titles.map((a,i)=>{
-let count=courses[i]?.plain.filter((_,j)=>db.done[i+'-'+j]||reading[i+'-'+j]?.read).length
-return '<a class="tile '+(i<2?'live':'')+'" style="--tone:'+colors[i]+'" href="#'+i+'"><div class="face"><div><span class="en">0'+(i+1)+'　'+en[i]+'</span><h2>'+a+'</h2><strong>'+qs[i]+'</strong></div>'+art[i]+'</div><div class="foot">'+(i<2?(count?'已讀 '+count+' / '+courses[i].plain.length+' 課':i?'入門 8 課':'基礎 6 課 · 進階 1 課'):'課程籌備中')+'<span class="btn">'+(i<2?count||courses[i].plain.some((_,j)=>statusOf(i+'-'+j)==='閱讀中')?'繼續學習':'開始學習':'看看預告')+'</span></div></a>'}).join('')+'</div>'}
+function home(){return '<h1>今天想了解哪一種智財？</h1><p class="sub">從工作中遇到的問題，找到適合你的課。共 4 個專區、15 堂課。</p><div class="grid">'+titles.map(homeTile).join('')+'</div>'}
+function homeTile(title,i){
+  const course=courses[i]
+  const ids=lessonIds.filter(id=>id.startsWith(i+'-'))
+  const read=ids.filter(id=>db.done[id]||reading[id]?.read).length
+  const last=latestReading(ids)
+  let detail=course?(i?'入門 8 課':'基礎 6 課 · 進階 1 課'):'課程籌備中'
+  if(read)detail='已讀 '+read+' / '+ids.length+' 課'
+  let target='#'+i, action=course?(read?'查看課程':'開始學習'):'看看預告'
+  if(last){
+    const number=Number(last.split('-')[1])
+    target+='/'+number+reading[last].step
+    action='續讀第 '+(number+1)+' 課'
+    if(!read)detail='共 '+ids.length+' 課'
+  }
+  return '<article class="tile '+(course?'live':'')+'" style="--tone:'+colors[i]+'">'+
+    '<a class="face" href="#'+i+'"><div><span class="en">0'+(i+1)+'　'+en[i]+'</span><h2>'+title+'</h2><strong>'+qs[i]+'</strong></div>'+art[i]+'</a>'+
+    '<div class="foot"><span>'+detail+(read||last?lessonStrip(ids):'')+'</span><a class="btn" href="'+target+'" aria-label="'+title+'，'+action+'">'+action+'</a></div></article>'
+}
 function modes(){return '<div class="flex">'+['plain','pro'].map((v,i)=>btn(i?'專業研讀'+(t?'（預覽）':''):'白話入門',"db.mode[t]='"+v+"';save();render()",m===v?'on':'')).join('')+'</div>'}
-function topic(){return '<a href="#">首頁</a> ／ '+titles[t]+'<div class="heading"><div><h1>'+titles[t]+'</h1>'+(d?qs[t]:'課程籌備中')+'</div>'+art[t]+'</div>'+(d?progressSummary(t)+modes()+'<small>開啟課程會記為閱讀中。讀完可自行標為已讀，完成測驗後顯示已完成。</small>'+d[m].map((v,i)=>'<a class="row" href="#'+t+'/'+i+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+v.title+'<small class="state" data-state="'+statusOf(t+'-'+i)+'">'+statusOf(t+'-'+i)+'</small></a>').join(''):'<div class="box"><h2>'+qs[t]+'</h2><p>'+(t===2?'從發明、新型與設計的差別開始，練習安排產品發表與申請的時程。':'從品牌名稱、圖樣和商品類別開始，練習查找相近的商標。')+'</p>'+go('回到所有課程','')+'</div>')}
+function topic(){return '<a href="#">首頁</a> ／ '+titles[t]+'<div class="chapter"><div class="heading"><div><h1>'+titles[t]+'</h1>'+(d?qs[t]:'課程籌備中')+'</div>'+art[t]+'</div>'+(d?progressSummary(t):'')+'</div>'+(d?modes()+d[m].map((v,i)=>'<a class="row" href="#'+t+'/'+i+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+v.title+'<small class="state" data-state="'+statusOf(t+'-'+i)+'">'+statusOf(t+'-'+i)+'</small></a>').join('')+'<p class="guide">讀完課文後，可在頁尾標為已讀。完成測驗後會顯示「已完成」。</p>':'<div class="box"><h2>'+qs[t]+'</h2><p>'+(t===2?'從發明、新型與設計的差別開始，練習安排產品發表與申請的時程。':'從品牌名稱、圖樣和商品類別開始，練習查找相近的商標。')+'</p>'+go('回到所有課程','')+'</div>')}
 function rich(s){let items=terms.filter(a=>a.i===t&&s.includes(a.term)).sort((a,b)=>b.term.length-a.term.length);if(!items.length)return esc(s)
 let a=items[0],j=s.indexOf(a.term);return esc(s.slice(0,j))+'<span role="button" tabindex="0" class="term" onclick="if(!String(getSelection()))word('+terms.indexOf(a)+')" onkeydown="if(event.key===\'Enter\')this.click()">'+a.term+'</span>'+esc(s.slice(j+a.term.length))}
 function para(s,id){if(!s)return '';passages[id]=s;let j=0,out=''

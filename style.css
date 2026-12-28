@@ -11,14 +11,47 @@
 button:disabled{opacity:.55;cursor:wait}
 @media(max-width:420px){.tools{flex-wrap:wrap;justify-content:flex-end}.tools button{font-size:13px}}
 
-.progress{margin:20px 0 26px;padding:16px 0;border-block:var(--line);font-variant-numeric:tabular-nums}
-.progress progress{flex:1;min-width:70px;width:120px;accent-color:#186449;height:16px}
-.resume{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap}
+
+.chapter{margin:20px 0 26px;background:white;border:var(--line);border-radius:20px;overflow:hidden;box-shadow:4px 5px var(--ink)}
+.chapter .heading{border:0;margin:0;border-radius:0}
+.progress{border-top:var(--line);padding:18px 5%;font-variant-numeric:tabular-nums}
+.tally,.resume{display:flex;align-items:center;gap:20px}
+.tally small,.resume small,.guide{color:#435c79}
+.strip{display:flex;gap:6px;flex:1}
+.strip i{flex:1;height:14px;border-radius:5px;background:#e6ecf3;border:1px solid #bac7d6}
+.strip [data-state="閱讀中"]{background:repeating-linear-gradient(120deg,#ffdd78 0 5px,#fff0be 5px 9px);border-color:#98712b}
+.strip [data-state="已完成"],.strip [data-state="已讀"]{background:var(--ink);border-color:var(--ink)}
+.foot .strip{width:116px;gap:3px;margin-top:4px}
+.foot .strip i{height:8px;border-radius:3px}
+.resume{justify-content:space-between;margin-top:15px;padding-top:13px;border-top:1px dashed #b0bed0}
+.resume .btn{flex:none;background:var(--ink);color:white}
+.resume:hover .btn{background:#34577b}
 .resume:hover strong{text-decoration:underline}
-.resume .btn,.read-actions button[aria-pressed=true]{background:#b8edda}
+.read-actions button[aria-pressed=true]{background:#b8edda}
 .read-actions{margin-top:28px}
-.row .state{padding:3px 9px;border-radius:9px;background:#edf1f6}
-.state[data-state="閱讀中"]{background:#ffedaf}
-.state[data-state="已讀"],.state[data-state="已完成"]{background:#b8edda}
+.row .state{display:inline-flex;align-items:center;gap:7px;color:#51647a}
+.state:before{content:"";width:.65em;height:.65em;border:2px solid #8c9bae;border-radius:50%}
+.row [data-state="閱讀中"]{color:#775000}
+.state[data-state="閱讀中"]:before{border-color:#986819;background:#ffdd78}
+.row [data-state="已讀"],.row [data-state="已完成"]{color:#156348}
+.row [data-state^="已"]:before{content:"✓";background:#b8edda;border:none;width:1.45em;height:1.45em;line-height:1.45;text-align:center}
+.guide{font-size:.88em;margin:24px 0}
 main :focus-visible{outline:3px solid #1457ab;outline-offset:4px}
-@media(max-width:560px){.progress .flex small{flex-basis:100%}.resume{gap:8px}.row .state{padding:3px 5px}}
+@media(max-width:740px){
+.tally{display:grid;grid-template-columns:auto auto;gap:8px}
+.tally small{text-align:right}
+.tally .strip{grid-column:1/-1;grid-row:2;gap:4px}
+.strip i{height:11px}
+.resume{flex-wrap:wrap;gap:10px}
+.resume .btn{width:100%}
+.row .state{gap:4px}
+}
+@media(max-width:480px){.tally{font-size:.88em}.foot .strip{width:96px}.row{padding:14px 10px}}
+@media(prefers-reduced-motion:reduce){.row{transition:none}.row:hover{transform:none}}
+.tile{display:flex;flex-direction:column}
+.tile .face{flex:1}
+.tile .face:focus-visible{outline-offset:-6px}
+.tile .foot{flex-wrap:wrap;gap:6px}
+.tile .foot .btn{white-space:nowrap;margin-left:auto}
+.live .foot .btn:hover{background:#34577b}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
