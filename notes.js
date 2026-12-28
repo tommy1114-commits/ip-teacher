@@ -6,7 +6,7 @@ let selectedParts=[]
 function selectionParts(range){
   const parts=[]
   for(const p of main.querySelectorAll('[data-id]')){
-    if(p.closest('[hidden]')||!range.intersectsNode(p))continue
+    if(p.closest('[hidden],details:not([open])')||!range.intersectsNode(p))continue
     const id=p.dataset.id, text=passages[id]
     if(!text)continue
     function offset(node,pos,fallback){
@@ -71,7 +71,7 @@ function saveMark(note=false){let a=sel;if(!a)return;let clash=db.marks.find(b=>
 if(note)a.note=$('dialog textarea').value;if(!db.marks.includes(a))db.marks.push(a);save();getSelection().removeAllRanges();render(true)}
 function notes(){popup('<h2>我的標記</h2><div class="ai-suggestions">'+btn('課程標記','notes()','on')+btn('AI 筆記（'+aiEntries().length+'）','aiNotebook()')+'</div><small>進度與筆記只保存在這個瀏覽器。</small><input placeholder="搜尋課名、文字或筆記" oninput="filterNotes()"><label><input type="checkbox" style="width:auto" onchange="filterNotes()"> 只看有筆記的標記</label><div id="list"></div><div class="flex">'+btn('資料備份','backupPanel()')+btn('關閉','dlg.close()')+'</div>');filterNotes()}
 function filterNotes(){let q=$('dialog input').value;$('#list').innerHTML=db.marks.filter(a=>(!$('dialog input[type=checkbox]').checked||a.note)&&[titles[a.t],a.title,a.text,a.note].join('').includes(q)).sort((a,b)=>a.t-b.t||a.n-b.n).map(a=>btn('<small>'+titles[a.t]+' · 第 '+(a.n+1)+' 課</small><br>'+esc(a.text)+'<br>'+esc(a.note),'jump('+a.uid+')','answer')).join('')||'<p>尚無標記。閱讀課程時，反白文字或點段落旁的筆記圖示即可新增。</p>'}
-function jump(uid){let a=db.marks.find(b=>b.uid===uid);db.mode[a.t]=a.path.split("/")[2]?a.m:"plain";save();history.pushState(null,'',a.path);render();answers=a.answers||{};render(true);let el=$('#m'+uid);if(el){let panel=el.closest?.('.study-panel');if(panel?.hidden)toggleStudy(main.querySelector('[aria-controls="'+panel.id+'"]'));el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1800)}else edit(uid)}
+function jump(uid){const priorMode=typeof prefs==='undefined'?null:prefs.mode;if(priorMode!=null)prefs.mode=2;let a=db.marks.find(b=>b.uid===uid);db.mode[a.t]=a.path.split("/")[2]?a.m:"plain";save();history.pushState(null,'',a.path);render();answers=a.answers||{};render(true);if(priorMode!=null)prefs.mode=priorMode;let el=$('#m'+uid);if(el){for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;let panel=el.closest?.('.study-panel');if(panel?.hidden)toggleStudy(main.querySelector('[aria-controls="'+panel.id+'"]'));el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1800)}else edit(uid)}
 
 
 const aiStorage='zhicai-ai-notes-v1'

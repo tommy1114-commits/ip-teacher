@@ -3,7 +3,7 @@ let db=JSON.parse(localStorage.getItem('zhicai1')||'null')||{mode:['plain','plai
 const save=()=>localStorage.setItem('zhicai1',JSON.stringify(db)),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),link=(u,s)=>'<a class="link" target="_blank" rel="noopener" href="'+u+'">'+esc(s)+'</a>',btn=(s,fn,c='')=>'<button class="'+c+'" onclick="'+fn+'">'+s+'</button>',go=(s,h)=>'<a class="btn" href="#'+h+'">'+s+'</a>',law=i=>'https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode='+['J0070017','J0080028'][i],terms=courses.flatMap((x,i)=>x.terms.map(a=>({...a,i})))
 function apply(){document.body.style.setProperty('--delta',[-2,0,4][db.font+1]+'px')}
 function popup(s){dlg.innerHTML=s;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
-function size(){popup('<h2>閱讀字級</h2><div class="flex">'+['A－','A','A＋'].map((s,i)=>btn(s,'db.font='+(i-1)+';save();apply();dlg.close()',db.font===i-1?'on':'')).join('')+'</div>')}
+function size(){if(typeof readerPrefs==="function")return readerPrefs();popup('<h2>閱讀字級</h2><div class="flex">'+['A－','A','A＋'].map((s,i)=>btn(s,'db.font='+(i-1)+';save();apply();dlg.close()',db.font===i-1?'on':'')).join('')+'</div>')}
 
 const readingKey='zhicai-reading-v1'
 const lessonIds=courses.flatMap((course,i)=>course.plain.map((_,j)=>i+'-'+j))
@@ -22,6 +22,7 @@ function loadReading(){
   try{return cleanReading(JSON.parse(localStorage.getItem(readingKey)))}catch{return {}}
 }
 let reading=loadReading(),readingError=false
+for(const id of lessonIds)if(db.done[id]&&!reading[id])reading[id]={at:1,read:true,step:'',mode:'plain'}
 function recordVisit(){
   const id=t+'-'+n
   const step=location.hash.slice(4)
@@ -31,9 +32,9 @@ function recordVisit(){
   catch{readingError=true}
 }
 function statusOf(id){
-  if(db.done[id])return '已完成'
+  if(db.done[id]&&reading[id]?.read)return '已完成'
   if(reading[id]?.read)return '已讀'
-  return reading[id]||db.marks.some(a=>a.t+'-'+a.n===id)||Object.keys(db.draft).some(k=>k.startsWith(id+'-')&&db.draft[k])?'閱讀中':'未開始'
+  return db.done[id]||reading[id]||db.marks.some(a=>a.t+'-'+a.n===id)||Object.keys(db.draft).some(k=>k.startsWith(id+'-')&&db.draft[k])?'閱讀中':'未開始'
 }
 function latestReading(ids){
   return ids.filter(id=>reading[id]&&statusOf(id)==='閱讀中').sort((a,b)=>reading[b].at-reading[a].at)[0]
@@ -44,7 +45,7 @@ function lessonStrip(ids){
 }
 function progressSummary(topicId){
   const ids=lessonIds.filter(id=>topicId===undefined||id.startsWith(topicId+'-'))
-  const read=ids.filter(id=>db.done[id]||reading[id]?.read).length
+  const read=ids.filter(id=>reading[id]?.read).length
   const active=ids.filter(id=>statusOf(id)==='閱讀中').length
   const last=latestReading(ids)
   let resume=''
@@ -56,7 +57,7 @@ function progressSummary(topicId){
   return '<section class="progress" aria-label="學習進度"><div class="tally"><strong>已讀 '+read+' / '+ids.length+' 課</strong>'+lessonStrip(ids)+'<small>閱讀中 '+active+'　未開始 '+(ids.length-read-active)+'</small></div>'+resume+'</section>'
 }
 function readControl(){
-  if(db.done[t+'-'+n])return '<strong>✓ 已完成本課測驗</strong>'
+  
   const read=reading[t+'-'+n].read
   return '<button id="read-toggle" aria-pressed="'+read+'" onclick="toggleRead()">'+(read?'✓ 已讀 · 取消已讀':'標為已讀')+'</button>'
 }
@@ -72,7 +73,7 @@ function home(){return '<h1>今天想了解哪一種智財？</h1><p class="sub"
 function homeTile(title,i){
   const course=courses[i]
   const ids=lessonIds.filter(id=>id.startsWith(i+'-'))
-  const read=ids.filter(id=>db.done[id]||reading[id]?.read).length
+  const read=ids.filter(id=>reading[id]?.read).length
   const last=latestReading(ids)
   let detail=course?(i?'入門 8 課':'基礎 6 課 · 進階 1 課'):'課程籌備中'
   if(read)detail='已讀 '+read+' / '+ids.length+' 課'
@@ -156,9 +157,20 @@ function practice(mode,part){
   db.mode[t]=mode
   location.hash=t+'/'+n+'/'+part
 }
-function topic(){return '<a href="#">首頁</a> ／ '+titles[t]+'<div class="chapter"><div class="heading"><div><h1>'+titles[t]+'</h1>'+(d?qs[t]:'課程籌備中')+'</div>'+art[t]+'</div>'+(d?progressSummary(t):'')+'</div>'+(d?d.plain.map((v,i)=>'<a class="row" href="#'+t+'/'+i+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+v.title+'<small class="state" data-state="'+statusOf(t+'-'+i)+'">'+statusOf(t+'-'+i)+'</small></a>').join('')+'<p class="guide">讀完課文後，可在頁尾標為已讀。完成測驗後會顯示「已完成」。</p>':'<div class="box"><h2>'+qs[t]+'</h2><p>'+(t===2?'從發明、新型與設計的差別開始，練習安排產品發表與申請的時程。':'從品牌名稱、圖樣和商品類別開始，練習查找相近的商標。')+'</p>'+go('回到所有課程','')+'</div>')}
-function rich(s){let items=terms.filter(a=>a.i===t&&s.includes(a.term)).sort((a,b)=>b.term.length-a.term.length);if(!items.length)return esc(s)
-let a=items[0],j=s.indexOf(a.term);return esc(s.slice(0,j))+'<span role="button" tabindex="0" class="term" onclick="if(!String(getSelection()))word('+terms.indexOf(a)+')" onkeydown="if(event.key===\'Enter\')this.click()">'+a.term+'</span>'+esc(s.slice(j+a.term.length))}
+function topic(){return '<a href="#">首頁</a> ／ '+titles[t]+'<div class="chapter"><div class="heading"><div><h1>'+titles[t]+'</h1>'+(d?qs[t]:'課程籌備中')+'</div>'+art[t]+'</div>'+(d?progressSummary(t):'')+'</div>'+(d?d.plain.map((v,i)=>'<a class="row" href="#'+t+'/'+i+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+(typeof unitData!=='undefined'&&unitData[v.id]?esc(unitData[v.id].title):v.title)+'<small class="state" data-state="'+statusOf(t+'-'+i)+'">'+statusOf(t+'-'+i)+'</small></a>').join('')+'<p class="guide">可在本篇重點標為已讀。已讀並完成課後測驗後會顯示「已完成」。</p>':'<div class="box"><h2>'+qs[t]+'</h2><p>'+(t===2?'從發明、新型與設計的差別開始，練習安排產品發表與申請的時程。':'從品牌名稱、圖樣和商品類別開始，練習查找相近的商標。')+'</p>'+go('回到所有課程','')+'</div>')}
+function rich(s){
+ let result='',offset=0
+ const items=terms.filter(a=>a.i===t&&s.includes(a.term)).sort((a,b)=>b.term.length-a.term.length)
+ while(items.length){
+ let at=s.length,item
+ for(const a of items){const pos=s.indexOf(a.term,offset);if(pos>=0&&pos<at){item=a;at=pos}}
+ if(!item)break
+ items.splice(items.indexOf(item),1)
+ result+=esc(s.slice(offset,at))+'<span role="button" tabindex="0" class="term" title="'+esc(item.text).replaceAll('"','&quot;')+'" onclick="if(!String(getSelection()))word('+terms.indexOf(item)+')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}">'+esc(item.term)+'</span>'
+ offset=at+item.term.length
+ }
+ return result+esc(s.slice(offset))
+}
 function passageIdentity(id){
   if(/^deep(?:conceptTitle|summary|[rde]\d)/.test(id))return {key:[t,n,'pro',''].join('-'),id:id.slice(4),m:'pro'}
   return {key,id,m}
@@ -175,7 +187,9 @@ function quizPrompt(q,i){
   const legacy=old?'<details open><summary>原題與我的標記</summary>'+para(q.previousPrompt,id)+'</details>':''
   return para(q.prompt,id+'v2')+legacy
 }
-function lesson(){let base=t+'/'+n,pro=l.exercise,quiz=l.quiz||d.plain[n].quiz
+function lesson(){
+ if(!stage&&typeof unitData!=='undefined'&&unitData[l.id])return readerView()
+ let base=t+'/'+n,pro=l.exercise,quiz=l.quiz||d.plain[n].quiz
 let html='<div class="reading"><a href="#">首頁</a> ／ <a href="#'+t+'">'+titles[t]+'</a> ／ 第 '+(n+1)+' 課'+(stage&&m==='pro'?' ／ 進階練習':'')+'<h1 class="lesson-title">'+l.title+'</h1>'
 if(!stage){
   html+=integratedLesson()+'<div class="flex">'+go('看案例',base+'/case')+
@@ -191,6 +205,7 @@ function render(keep=false){
 const expanded=keep&&!stage&&main.querySelectorAll?Array.from(main.querySelectorAll('.study-toggle[aria-expanded=true]'),b=>b.getAttribute('aria-controls')):[]
 dlg.close();$('#bar').hidden=true;passages={};let parts=location.hash.slice(1).split('/');t=parseInt(parts[0]);n=parseInt(parts[1]);stage=parts[2];d=courses[t];m=stage?db.mode[t]:'plain';l=d?.[m]?.[n];if(l)recordVisit();let next=[t,n,m,stage].join('-');if(key!==next)answers={};key=next;main.style.setProperty('--tone',colors[t]);main.innerHTML=l?lesson():titles[t]?topic():home()
 for(const id of expanded){const button=main.querySelector('[aria-controls="'+id+'"]');if(button)toggleStudy(button)}
+if(!stage&&l&&typeof requestAnimationFrame==='function')requestAnimationFrame(readerScroll)
 if(l&&stage==='case'&&parts[3]){let e=l.exercise;$('#review').previousElementSibling.hidden=true;$('#review').innerHTML='<h2>參考意見</h2>'+(e?para(e.analysis,'analysis')+para('換個條件想想','variationTitle','h3')+para(e.variation,'variation'):l.steps.map((a,i)=>para(a.heading,'stepTitle'+i,'h3')+para(a.text,'step'+i)).join('')+para(l.action,'action'))+'<div class="flex">'+go('開始測驗',t+'/'+n+'/quiz')+(!t?go('延伸閱讀',t+'/'+n+'/extra'):'')+'</div>';if(!keep)$('#review').scrollIntoView()}else if(!keep)scrollTo(0,0)}
 function enterCourse(){
   const [topicId,lessonId,part]=location.hash.slice(1).split('/')

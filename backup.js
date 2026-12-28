@@ -3,7 +3,7 @@ function backupPanel() {
   popup('<h2>學習資料備份</h2><p>本網站的AI 問答筆記、閱讀與測驗進度、案例草稿、閱讀設定及標記只存在此瀏覽器。匯出後請私下保存，勿上傳公開 GitHub。</p><div class="flex">'+btn('匯出 JSON','exportLearning()','on')+'</div><label>選擇舊備份 JSON<input id="backup-file" type="file" accept=".json,application/json"></label><small>匯入會取代目前資料。舊 Sites 網域的資料請先依 DATA_MIGRATION.md 匯出。</small><div class="flex">'+btn('匯入備份','importLearning()','on')+btn('返回我的標記','notes()')+'</div>');
 }
 function exportLearning() {
-  const blob = new Blob([JSON.stringify({...db,reading,aiNotes:aiEntries()},null,2)],{type:'application/json'});
+  const blob = new Blob([JSON.stringify({...db,reading,reader:typeof prefs==="undefined"?undefined:prefs,aiNotes:aiEntries()},null,2)],{type:'application/json'});
   const a = document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='zhicai-learning-backup-'+new Date().toISOString().slice(0,10)+'.json';
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
@@ -44,6 +44,8 @@ async function importLearning(){
     // 先寫入成功，才更新目前記憶體狀態。
     const changes=[[readingKey,restored],['zhicai1',data]]
     if(incoming)changes.push([aiStorage,incoming])
+    const restoredReader=raw.reader&&typeof cleanReaderV==="function"?cleanReaderV(raw.reader):null
+    if(restoredReader)changes.push([readerKey,restoredReader])
     const prior=[]
     try{
       for(const [k,v] of changes){
@@ -55,6 +57,7 @@ async function importLearning(){
       for(const [k,v] of prior.reverse())v===null?localStorage.removeItem(k):localStorage.setItem(k,v)
       throw error
     }
+    if(restoredReader){prefs=restoredReader;appearance()}
     reading=restored;db=data;apply();render();notes();
     alert('匯入完成。');
   } catch(e){alert('匯入失敗：'+e.message);}
