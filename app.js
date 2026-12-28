@@ -103,11 +103,23 @@ const studyMap={
 }
 function studySection(a,id,deep){
   const heading=a.title||a.heading
-  return (deep?para(heading,'deepconceptTitle'+id,'h3'):'')+
-    para(a.rule||a.meaning,(deep?'deep':'')+'r'+id)+
-    para(a.interpretation||a.detail,(deep?'deep':'')+'d'+id)+
-    (a.evidence?'<b>實務檢查</b>'+para(a.evidence,(deep?'deep':'')+'e'+id):'')+
-    '<small>'+link(a.articleUrl||a.url||law(t),a.articles||a.law)+(a.reference?' · '+link(a.reference.url,a.reference.title):'')+'</small>'
+  const lawName=a.articles?'著作權法'+a.articles:a.law
+  const source='<small>'+link(a.articleUrl||a.url||law(t),lawName)+(a.reference?' · '+link(a.reference.url,a.reference.title):'')+'</small>'
+  if(!deep){
+    const previous=a.originalDetail&&db.marks.some(mark=>mark.key===key&&mark.id==='d'+id&&mark.original===a.originalDetail)
+    return para(a.scene,'scene'+id)+para(a.rule||a.meaning,'r'+id)+
+      para(a.interpretation||a.detail,'d'+id+(a.originalDetail?'v2':''))+
+      (previous?'<details open><summary>原文與我的標記</summary>'+para(a.originalDetail,'d'+id)+'</details>':'')+
+      (a.evidence?'<b>實務檢查</b>'+para(a.evidence,'e'+id):'')+source
+  }
+  const guide=typeof studyGuides==='undefined'?null:studyGuides[l.id]
+  const example=guide?.related?.[a.id]||guide?.examples[id]
+  const worked=example?'<div class="worked"><b>舉例來說</b>'+para(example[0],'example'+id)+
+    '<b>怎麼判斷</b>'+para(example[1],'reason'+id)+'</div>':''
+  return para(heading,'deepconceptTitle'+id,'h3')+worked+
+    '<b>法條怎麼看</b>　'+source+
+    para(a.rule||a.meaning,'deepr'+id)+para(a.interpretation||a.detail,'deepd'+id)+
+    (a.evidence?'<b>實務檢查</b>'+para(a.evidence,'deepe'+id):'')
 }
 function studyButton(id,label,title){
   return '<button class="study-toggle" aria-controls="'+id+'" aria-expanded="false" aria-label="'+esc(label+'，'+title)+'" onclick="toggleStudy(this)">'+label+'</button>'

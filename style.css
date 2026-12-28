@@ -73,3 +73,10 @@ body:has(#bar:not([hidden])) #topper{bottom:calc(90px + 2em)}
 .study-panel small+h3{margin-top:20px;padding-top:20px;border-top:1px solid #b7c7d8}
 .more-study{margin:20px 0}
 @media(max-width:600px){.study-head h2{flex-basis:100%;font-size:1.25em}.study-panel{padding:14px 10px}}
+
+.study-panel .worked{margin:14px 0 20px;background:white;border-radius:12px;padding:16px}
+.worked b{color:#20517b}
+.worked .line:last-child p{margin-bottom:0}
+.study-panel .line+h3{border-top:1px solid #b7c7d8;margin-top:22px;padding-top:22px}
+.study-panel small+.line{margin-top:12px}
+@media(max-width:600px){.study-panel .worked{padding:12px 8px}.worked .line{gap:3px}}
