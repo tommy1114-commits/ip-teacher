@@ -11,12 +11,12 @@ function exportLearning() {
 function validateLearning(raw) {
   if(!raw || typeof raw!=='object' || !Array.isArray(raw.mode) || !raw.done || typeof raw.done!=='object' ||
     !Array.isArray(raw.marks) || !raw.draft || typeof raw.draft!=='object') throw Error('不是有效的智財小老師備份');
-  const out={mode: [0,1].map(i=>raw.mode[i]==='pro'?'pro':'plain'),done:{},marks:[],draft:{},font:[-1,0,1].includes(raw.font)?raw.font:0};
+  const out={mode: (raw.mode.length>4?[0,1,2,3,4]:[0,1]).map(i=>raw.mode[i]==='pro'?'pro':'plain'),done:{},marks:[],draft:{},font:[-1,0,1].includes(raw.font)?raw.font:0};
   for(const [k,v] of Object.entries(raw.done)) {
-    if(/^[01]-[0-7]$/.test(k) && courses[+k[0]]?.plain[+k[2]] && v===true) out.done[k]=true;
+    if(/^[014]-[0-7]$/.test(k) && courses[+k[0]]?.plain[+k[2]] && v===true) out.done[k]=true;
   }
   for(const [k,v] of Object.entries(raw.draft)) {
-    if(/^[01]-[0-7]-(plain|pro)-case$/.test(k) && typeof v==='string') out.draft[k]=v.slice(0,50000);
+    if(/^[014]-[0-7]-(plain|pro)-case$/.test(k) && typeof v==='string') out.draft[k]=v.slice(0,50000);
   }
   const used = new Set();
   for(const a of raw.marks) {
@@ -24,7 +24,7 @@ function validateLearning(raw) {
       typeof a.id!=='string'||!/^[a-zA-Z0-9]+$/.test(a.id)||typeof a.original!=='string'||typeof a.text!=='string'||
       !Number.isInteger(a.start)||!Number.isInteger(a.end)||a.start<0||a.end<=a.start||a.end>a.original.length||a.original.slice(a.start,a.end)!==a.text) throw Error('備份內有無效的標記');
     const lesson=courses[a.t]?.[a.m]?.[a.n];
-    if(!lesson || typeof a.path!=='string' || !(typeof chapterParts==='function'&&a.path.startsWith('#'+a.t+'/'+a.n+'?lesson=')&&chapterParts(a.t+'-'+a.n).some(id=>'#'+subPath(id)===a.path))&&!/^#[01]\/[0-7](\/(case(\/show)?|extra|quiz))?$/.test(a.path)) throw Error('備份內有無效的課程路徑');
+    if(!lesson || typeof a.path!=='string' || !(typeof chapterParts==='function'&&a.path.startsWith('#'+a.t+'/'+a.n+'?lesson=')&&chapterParts(a.t+'-'+a.n).some(id=>'#'+subPath(id)===a.path))&&!/^#[014]\/[0-7](\/(case(\/show)?|extra|quiz))?$/.test(a.path)) throw Error('備份內有無效的課程路徑');
     const [,pt,pn,stage]=a.path.match(/^#(\d)\/(\d)(?:\/([^/]+))?/);
     if(+pt!==a.t||+pn!==a.n|| (stage==='extra'&&!courses[a.t].extra[a.n]) ||a.key!==[a.t,a.n,a.m,stage].join('-')) throw Error('備份內課程位置不一致');
     const ans={};for(const [k,v] of Object.entries(a.answers||{})) if(/^\d{1,2}$/.test(k)&&typeof v==='string'&&/^[A-Za-z0-9]{1,5}$/.test(v)) ans[k]=v;

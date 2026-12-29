@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),titles=['著作權','營業秘密','專利','商標'],colors=['#baddff','#b8edda','#ffe59b','#ded2ff'],en=['COPYRIGHT','TRADE SECRET','PATENT','TRADEMARK'],qs=['網路找到的照片，<br>可以放進簡報嗎？','還沒完成的企劃，<br>可以寄回家繼續做嗎？','新產品準備參展，<br>該先公開還是先申請？','新品牌取好名字，<br>怎麼查有沒有人用過？']
+const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),titles=['著作權','營業秘密','專利','商標','保密契約'],colors=['#baddff','#b8edda','#ffe59b','#ded2ff','#ffcbb5'],en=['COPYRIGHT','TRADE SECRET','PATENT','TRADEMARK','NDA'],qs=['網路找到的照片，<br>可以放進簡報嗎？','還沒完成的企劃，<br>可以寄回家繼續做嗎？','新產品準備參展，<br>該先公開還是先申請？','新品牌取好名字，<br>怎麼查有沒有人用過？','合作廠商簽了 NDA，<br>圖面就能轉交嗎？']
 let db=JSON.parse(localStorage.getItem('zhicai1')||'null')||{mode:['plain','plain'],done:{},marks:[],draft:{},font:0},t,n,m,d,l,key,sel,passages,stage,answers={}
 const save=()=>localStorage.setItem('zhicai1',JSON.stringify(db)),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),link=(u,s)=>'<a class="link" target="_blank" rel="noopener" href="'+u+'">'+esc(s)+'</a>',btn=(s,fn,c='')=>'<button class="'+c+'" onclick="'+fn+'">'+s+'</button>',go=(s,h)=>'<a class="btn" href="#'+h+'">'+s+'</a>',law=i=>'https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode='+['J0070017','J0080028'][i],terms=courses.flatMap((x,i)=>x.terms.map(a=>({...a,i})))
 function apply(){document.body.style.setProperty('--delta',[-2,0,4][db.font+1]+'px')}
@@ -83,13 +83,13 @@ function toggleRead(){
   if(hasParts(t+'-'+n)&&!stage)document.querySelectorAll('.series').forEach(nav=>nav.outerHTML=seriesNav())
   if(readingError)alert('瀏覽器無法儲存進度，重新整理後可能遺失。')
 }
-function home(){return '<h1>今天想了解哪一種智財？</h1><p class="sub">從工作中遇到的問題，找到適合你的課。共 4 個專區、15 堂課。</p><div class="grid">'+titles.map(homeTile).join('')+'</div>'}
+function home(){return '<h1>今天想了解哪一種智財？</h1><p class="sub">從工作中遇到的問題，找到適合你的課。共 5 個專區、18 堂課。</p><div class="grid">'+titles.map(homeTile).join('')+'</div>'}
 function homeTile(title,i){
   const course=courses[i]
   const ids=lessonIds.filter(id=>id.startsWith(i+'-'))
   const read=ids.filter(chapterRead).length
   const last=latestReading(ids)
-  let detail=course?(i?'8 課 · 22 篇':'7 課 · 23 篇'):'課程籌備中'
+  let detail=course?(i===4?'3 課 · 12 篇':i?'8 課 · 22 篇':'7 課 · 23 篇'):'課程籌備中'
   if(read)detail='已讀 '+read+' / '+ids.length+' 課'
   let target='#'+i, action=course?(read?'查看課程':'開始學習'):'看看預告'
   if(last){
@@ -176,7 +176,7 @@ function chapterRow(v,i){
  const key=t+'-'+i,state=statusOf(key)
  const badge='<small class="state" data-state="'+state+'">'+state+'</small>'
  if(!hasParts(key))return '<a class="row" href="#'+t+'/'+i+'"><b>'+(i+1)+'</b>'+v.title+badge+'</a>'
- const ids=chapterParts(key),name=[['創作與保護','公開資料的使用','創作歸屬與授權','引用與圖片使用','活動錄影與傳播','保護期間','重新錄歌的授權'],['辨認營業秘密','經濟價值與保密措施','研發成果的歸屬','授權與處分','取得與使用資料','外洩後的處理','離職後的限制','訴訟中的保密']][t][i]
+ const ids=chapterParts(key),name=[['創作與保護','公開資料的使用','創作歸屬與授權','引用與圖片使用','活動錄影與傳播','保護期間','重新錄歌的授權'],['辨認營業秘密','經濟價值與保密措施','研發成果的歸屬','授權與處分','取得與使用資料','外洩後的處理','離職後的限制','訴訟中的保密'],,,['簽約前的準備','看懂保密條款','審約與履約管理']][t][i]
  return '<details class="chapter-list"><summary class="row"><b>'+(i+1)+'</b><span>'+name+' ▾<br><small>已讀 '+ids.filter(partRead).length+' / '+ids.length+' 篇　已測驗 '+ids.filter(id=>prefs.records[id]?.finished).length+' 篇</small></span>'+badge+'</summary><nav class="series">'+ids.map((id,j)=>'<a href="#'+subPath(id)+'">'+(i+1)+'-'+(j+1)+'　'+esc(unitData[id].title)+'<br><small>'+partLabel(id)+'</small></a>').join('')+'<a href="#'+t+'/'+i+'/quiz">整課複習'+(db.done[key]?' ✓ 已完成':'')+'</a></nav></details>'
 }
 function topic(){return '<a href="#">首頁</a> ／ '+titles[t]+'<div class="chapter"><div class="heading"><div><h1>'+titles[t]+'</h1>'+(d?qs[t]:'課程籌備中')+'</div>'+art[t]+'</div>'+(d?progressSummary(t):'')+'</div>'+(d?d.plain.map(chapterRow).join('')+'<p class="guide">每篇讀完後請標為已讀，並完成本篇測驗。全課每篇都完成後，才會顯示「已完成」。整課複習可自由選做。</p>':'<div class="box"><h2>'+qs[t]+'</h2><p>'+(t===2?'從發明、新型與設計的差別開始，練習安排產品發表與申請的時程。':'從品牌名稱、圖樣和商品類別開始，練習查找相近的商標。')+'</p>'+go('回到所有課程','')+'</div>')}

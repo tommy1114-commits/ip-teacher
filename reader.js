@@ -44,7 +44,7 @@ function chapterParts(key){
 }
 function activeId(){return parts(l.id)[Number(location.hash.split('?lesson=')[1]||1)-1]||l.id}
 function subPath(id){
- const i=+id.startsWith('TS'),j=Number(id.match(/\d+/)[0])-1
+ const i=id.startsWith('NDA')?4:+id.startsWith('TS'),j=Number(id.match(/\d+/)[0])-1
  const index=parts(courses[i].plain[j].id).indexOf(id)
  return i+'/'+j+(index>0?'?lesson='+(index+1):'')
 }
@@ -138,6 +138,7 @@ function navV(){
 function starV(b){rec.favorite=!rec.favorite;rememberReader();b.textContent=rec.favorite?'已收藏':'收藏主題';b.setAttribute('aria-pressed',rec.favorite);updateSide()}
 function restartV(){if(!confirm("清除本篇的測驗作答與自我檢查？筆記與已讀狀態會保留。"))return;delete rec.choice;delete rec.finished;rec.index=0;rec.responses={};rec.check=[];rec.pos=1;rememberReader();render()}
 function advancedV(){
+ if(t===4)return unit.advanced.map(([q,r],i)=>fold(q,textLine(r,'extra'+i))).join('')+go('整課複習',t+'/'+n+'/quiz')
  return unit.advanced.map(([q,r],i)=>fold(q,textLine(r,'extra'+i))).join('')+
  (subV()?'':'<div class="flex">'+btn('進階案例',"practice('pro','case')")+(d.pro[n].quiz?btn('進階測驗',"practice('pro','quiz')"):'')+'</div>'+
  fold('整課補充資料與法條對照',integratedLesson()))
@@ -265,6 +266,7 @@ const lettersV={
  C04:[['1020520',14437,'簡報裡的網路圖片能否幫助說明自己的觀點？'],['1090225',16096,'拍書封寫心得後上網，還要考慮公開傳輸。']]
 }
 function officialLinks(id){
+ if(id.startsWith('NDA'))return link('https://www.tipo.gov.tw/tw/tradesecrets/242.html','智慧財產局 · 營業秘密常見問題 ↗')
  const court=fold('法院判決延伸閱讀 · 把照片放上公司粉專','<p>公司把裝置藝術的照片放上粉專並用來參展。法院分開看裝置與照片的權利，也考慮粉專是否在推廣服務。讀判決時，找出照片和貼文的關係，再和課堂分析構圖的用途比較。這裡只討論該審理由，未查後續審級。</p>'+link('https://judgment.judicial.gov.tw/FJUD/printData.aspx?id=IPCV%2C112%2C%E6%B0%91%E8%91%97%E8%A8%B4%2C56%2C20240905%2C1','智慧財產及商業法院 112 年度民著訴字第 56 號 · 2024/09/05'))
  if(id==='C04e')return link('https://creativecommons.org/share-your-work/cclicenses/','Creative Commons 官方授權指南')
  const letters=lettersV[id.startsWith('C04')?'C04':id]
