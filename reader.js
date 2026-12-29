@@ -144,7 +144,7 @@ function advancedV(){
  fold('整課補充資料與法條對照',integratedLesson()))
 }
 const blocksV=[
- conceptV,()=>textLine(unit.scene,'scene'),decisionV,compareV,
+ conceptV,()=>textLine(unit.scene,'scene')+(unit.context?textLine(unit.context,'context')+'<div class="keyV">'+textLine(unit.clause,'clause')+'</div>':''),decisionV,compareV,
  ()=>unit.myths.map(([q,v,r,ref],i)=>fold(q,'<strong>'+esc(v)+'</strong>'+textLine(r,'myth'+i)+'<small>'+esc(lawTitle(ref))+'</small>')).join(''),
  practicalV,checkV,quizV,navV,advancedV,legalContent]
 function baseUnit(){
